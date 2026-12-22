@@ -13,6 +13,16 @@ const root = import.meta.dirname;
 process.on("uncaughtException", (error) => console.error("[uncaughtException]", error));
 process.on("unhandledRejection", (reason) => console.error("[unhandledRejection]", reason));
 
+/** `%` の後が不正な URL は、どの画面にも対応しない。 */
+function isDecodable(url) {
+  try {
+    decodeURIComponent(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 try {
   const { createRequestListener } = await import("@react-router/node");
   // 読み込みと同時にデータの初期化も行われる（app/entry.server.tsx）。
@@ -26,11 +36,16 @@ try {
   });
   const handleRequest = createRequestListener({ build, mode: "production" });
 
-  const server = createServer((req, res) =>
+  const server = createServer((req, res) => {
+    if (!isDecodable(req.url ?? "/")) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("URL の形式が正しくありません。");
+      return;
+    }
     serveStatic(req, res, () => {
       handleRequest(req, res);
-    }),
-  );
+    });
+  });
   server.on("error", (error) => {
     console.error(`起動できません: ${error.message}`);
     process.exit(1);

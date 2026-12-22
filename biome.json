@@ -97,7 +97,7 @@
       }
     },
     {
-      "includes": ["server.js", "scripts/**", "app/entry.server.tsx"],
+      "includes": ["server.js", "scripts/**", "tests/**"],
       "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
     }
   ]

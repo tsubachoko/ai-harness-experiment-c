@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Entry } from "../../app/domain/entry.ts";
 import { DomainError, type DomainErrorCode } from "../../app/domain/errors.ts";
 import type { RawFields } from "../../app/domain/fields.ts";
@@ -16,12 +16,24 @@ const ADMIN = 1;
 const EDITOR = 2;
 const VIEWER = 3;
 
+const newDirectory = () => mkdtempSync(path.join(tmpdir(), "cms-test-"));
+let template: string;
 let directory: string;
 let db: Database;
 
+// 固定ユーザーの登録（パスワードのハッシュ計算）は遅いので、1 度だけ行って複製する。
+beforeAll(() => {
+  template = newDirectory();
+  openDatabase(template, users.seedFixedUsers).close();
+});
+afterAll(() => rmSync(template, { recursive: true }));
+
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), "cms-test-"));
-  db = openDatabase(directory, users.seedFixedUsers);
+  directory = newDirectory();
+  cpSync(template, directory, { recursive: true });
+  db = openDatabase(directory, () => {
+    throw new Error("初期データが複製されていません");
+  });
 });
 
 /** どのテストの後でも不変条件が成り立つことを確かめる（DI-2, DI-4, DI-5）。 */

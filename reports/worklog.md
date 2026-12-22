@@ -15,6 +15,7 @@
 - 次にやること: domain 層とその単体テスト
 
 ## 3 [implement] domain・永続化・サービス層
+
 - 日時: 2026-12-22T15:41:25Z（実施は直前のコミット 146a455 の時点。まとめて記録）
 - 実施内容: 検証・JSON 整形・履歴の畳み込み、SQLite スキーマ、認可と不変条件を持つサービス層、単体テスト 85 件（F-ENTRY / F-LIST / F-HIST / F-USER / F-AUTH の業務ルール）。
 - 判断と根拠: `node:sqlite` は NUL 以降を切り捨てることを実測したため、制御文字は検証で拒否する。
@@ -22,6 +23,7 @@
 - 次にやること: HTTP 層と画面
 
 ## 4 [implement] HTTP 層・全画面・本番サーバー
+
 - 日時: 2026-12-22T15:41:25Z
 - 実施内容: ルート一式、認証 middleware、フォーム処理、画面部品、`server.js`。
 - 検出した問題: 型検査・Lint・単体テスト・ビルドがすべて成功しているのに、本番起動では全画面が 500。`server.js` の静的 import が `NODE_ENV` の設定より先に React の development 版を読み込んでいた。production に固定してから動的 import する形へ修正。→ improvements/001
@@ -29,6 +31,7 @@
 - 次にやること: 本番ビルドを起動する検証基盤
 
 ## 5 [improve] 追加: 本番ビルドを起動し、エラー出力も検査する E2E 基盤
+
 - 日時: 2026-12-22T15:41:25Z
 - 実施内容: [improvements/001-e2e-on-production-build.md](improvements/001-e2e-on-production-build.md)
 - 次にやること: 要件ごとの E2E と直接リクエストの検証
