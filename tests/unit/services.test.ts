@@ -121,6 +121,8 @@ describe("エントリ", () => {
   it("F-ENTRY-4/5 削除すると公開も止まり、slug を再利用でき、履歴は混ざらない", async () => {
     const entry = create({ published: "on" });
     expect(entries.getPublicEntry(db, "sample")).toBeDefined();
+    create({ slug: "hidden" });
+    expect(entries.getPublicEntry(db, "hidden")).toBeUndefined();
     remove(entry);
     expect(entries.getPublicEntry(db, "sample")).toBeUndefined();
     await expectRejected("not_found", () => update(entry, {}));
@@ -392,6 +394,16 @@ describe("ユーザー", () => {
     expect(admins?.n).toBeGreaterThanOrEqual(1);
   });
 
+  it("認可の確認後、保存までの間に降格された admin の操作は通らない", async () => {
+    const second = await users.createUser(db, ADMIN, newUser);
+    // password の指定により、保存の前にハッシュ計算の待ちが入る。その間に操作者を降格する。
+    const pending = change(VIEWER, { role: "admin", password: "new-password" }, second.id);
+    db.exec(`UPDATE users SET role = 'viewer' WHERE id = ${second.id}`);
+    expect((await rejection(() => pending)).code).toBe("forbidden");
+    db.exec(`UPDATE users SET role = 'admin' WHERE id = ${second.id}`);
+    expect(users.getUser(db, ADMIN, VIEWER).role).toBe("viewer");
+  });
+
   it("F-USER-3 他に admin がいても自分のロール変更・無効化はできず、パスワードは変えられる", async () => {
     await users.createUser(db, ADMIN, newUser);
     for (const patch of [{ role: "editor" }, { active: "" }]) {
@@ -433,6 +445,12 @@ describe("セッション", () => {
     );
     expect(error.message).toContain("無効化");
     await change(VIEWER, { active: "on" });
+    expect(sessions.findSessionUser(db, token)).toBeUndefined();
+  });
+
+  it("期限の切れたセッションは使えない", async () => {
+    const token = await sessions.login(db, "viewer", "viewer1234");
+    db.exec("UPDATE sessions SET expires_at = '2000-01-01T00:00:00.000Z'");
     expect(sessions.findSessionUser(db, token)).toBeUndefined();
   });
 
