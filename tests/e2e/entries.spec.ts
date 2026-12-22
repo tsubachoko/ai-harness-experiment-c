@@ -332,3 +332,14 @@ test.describe("ブラウザのスクリプトが動く前の送信", () => {
     await context.close();
   });
 });
+
+test("UX-6 応答を待つ間は、読み込み中であることを示す", async ({ page }) => {
+  await page.route("**/history.data*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  await page.getByTestId("nav-history").click();
+  await expect(page.getByText("読み込み中…")).toBeVisible();
+  await expect(page.getByTestId("history-list")).toBeVisible();
+  await expect(page.getByText("読み込み中…")).toBeHidden();
+});
