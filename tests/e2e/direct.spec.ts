@@ -60,7 +60,7 @@ test("書き込みはロールごとにサーバーが拒否する", async ({ pa
   for (const context of [viewer, editor, anonymous]) await context.dispose();
 });
 
-test("不正な送信に 5xx を返さず、理由を返す", async ({ request, slug }) => {
+test("N-4 不正な送信に 5xx を返さず、理由を返す", async ({ request, slug }) => {
   await loginDirectly(request, "admin");
   const cases: [string, Parameters<APIRequestContext["post"]>[1], number][] = [
     ["空の送信", {}, 400],
@@ -148,4 +148,32 @@ test("極端に深い入れ子の本文を整形して配信しても、サー�
   await page.getByTestId("entry-save").click();
   await expect(page.getByTestId("message-success")).toBeVisible();
   expect(await (await request.get(`/api/public/${slug}`)).text()).toBe(body);
+});
+
+test("DI-1/DI-5 並行する作成・更新・削除は 1 つだけが成功する", async ({
+  page,
+  slug,
+  playwright,
+  baseURL,
+}) => {
+  await login(page, "editor");
+  const client = await playwright.request.newContext({ baseURL: baseURL ?? "" });
+  await loginDirectly(client, "editor");
+  const race = async (path: string, forms: Record<string, string>[]) => {
+    const responses = await Promise.all(
+      forms.map((form) => client.post(path, { form, ...noRedirect })),
+    );
+    return responses.map((response) => response.status()).sort();
+  };
+  const forms = Array.from({ length: 8 }, (_, n) => ({ ...validEntry, name: `n${n}`, slug }));
+  expect(await race("/entries/new", forms)).toEqual([302, ...Array(7).fill(400)]);
+  await page.goto(`/entries?q=${slug}`);
+  await page.getByTestId("entry-row").getByRole("link").click();
+  await expect(page.getByTestId("entry-save")).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  const updates = forms.map((form) => ({ ...form, version: "1" }));
+  expect(await race(path, updates)).toEqual([302, ...Array(7).fill(409)]);
+  const deletes = forms.map(() => ({ intent: "delete", version: "2" }));
+  expect(await race(path, deletes)).toEqual([302, ...Array(7).fill(404)]);
+  await client.dispose();
 });

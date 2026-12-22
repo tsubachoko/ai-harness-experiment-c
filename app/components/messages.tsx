@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigation } from "react-router";
 import type { Failure } from "../domain/errors.ts";
 import type { Flash } from "../domain/flash.ts";
+import { JumpLink } from "./jump-link.tsx";
 
 export function ErrorMessage({
   children,
@@ -41,7 +42,7 @@ export function FailureMessage({
         <ul>
           {errors.map(([field, reason]) => (
             <li key={field}>
-              <a href={`#${field}`}>{labels[field] ?? field}</a>: {reason}
+              <JumpLink to={field}>{labels[field] ?? field}</JumpLink>: {reason}
             </li>
           ))}
         </ul>

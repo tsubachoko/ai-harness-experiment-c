@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Form, NavLink, useNavigation } from "react-router";
 import type { Flash } from "../domain/flash.ts";
 import { can, type Role } from "../domain/roles.ts";
+import { JumpLink } from "./jump-link.tsx";
 import { FlashMessage } from "./messages.tsx";
 
 export interface Viewer {
@@ -39,9 +40,9 @@ export function AppShell({
   const busy = useNavigation().state !== "idle";
   return (
     <>
-      <a href="#main" className="skip-link">
+      <JumpLink to="main" className="skip-link">
         本文へ移動
-      </a>
+      </JumpLink>
       <header className="site-header">
         <span className="brand">JSON CMS</span>
         <Navigation role={user.role} />
@@ -57,7 +58,7 @@ export function AppShell({
       <div className="busy" role="status" hidden={!busy}>
         読み込み中…
       </div>
-      <main id="main" aria-busy={busy}>
+      <main id="main" tabIndex={-1} aria-busy={busy}>
         <FlashMessage flash={flash} />
         {children}
       </main>

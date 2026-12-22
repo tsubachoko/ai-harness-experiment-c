@@ -1,4 +1,4 @@
-import { Link, type ShouldRevalidateFunctionArgs, useOutletContext } from "react-router";
+import { Link, useOutletContext } from "react-router";
 import type { Viewer } from "../../components/app-shell.tsx";
 import { ConfirmForm } from "../../components/confirm-form.tsx";
 import { EntryForm } from "../../components/entry-form.tsx";
@@ -10,6 +10,7 @@ import { redirectWithFlash } from "../../server/http/flash.server.ts";
 import { handleSubmission, loadOrThrow, parseId } from "../../server/http/forms.server.ts";
 import { sessionContext } from "../../server/http/session.server.ts";
 import { deleteEntry, getEntry, updateEntry } from "../../server/services/entries.server.ts";
+import { reloadAfterSuccess, submitSafely } from "../submission.ts";
 import type { Route } from "./+types/edit";
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -31,18 +32,14 @@ export function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
-/** 保存に失敗したときは読み直さない。編集中の内容と、読み込み時点の version を守る（F-ENTRY-3）。 */
-export function shouldRevalidate({
-  actionStatus,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  return actionStatus !== undefined && actionStatus >= 400 ? false : defaultShouldRevalidate;
-}
+export const clientAction = submitSafely;
+
+export const shouldRevalidate = reloadAfterSuccess;
 
 export default function EditEntry({ loaderData: entry, actionData }: Route.ComponentProps) {
   const { role } = useOutletContext<Viewer>();
   const canWrite = can(role, "entry:write");
-  const wasDelete = actionData?.values.intent === "delete";
+  const wasDelete = actionData?.values?.intent === "delete";
   return (
     <>
       <title>{`${entry.name} | JSON CMS`}</title>

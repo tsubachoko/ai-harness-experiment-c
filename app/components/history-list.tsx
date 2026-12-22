@@ -10,23 +10,31 @@ export interface HistoryView extends HistoryRecord {
 }
 
 export function HistoryList({ items, canRestore }: { items: HistoryView[]; canRestore: boolean }) {
-  if (items.length === 0) return <p className="empty">該当する変更履歴はありません。</p>;
   return (
-    <ul className="history" data-testid="history-list">
-      {items.map((item) => (
-        <li key={item.id} className="panel" data-testid="history-row">
-          <HistoryHeading item={item} />
-          <div className="history-actions">
-            <details>
-              <summary>詳細（{item.changes.length} 項目）</summary>
-              <ChangeTable item={item} />
-              <Link to={`/history/${item.id}`}>全文を表示</Link>
-            </details>
-            <RestoreButton item={item} canRestore={canRestore} />
-          </div>
-        </li>
-      ))}
-    </ul>
+    <div data-testid="history-list">
+      {items.length === 0 && <p className="empty">該当する変更履歴はありません。</p>}
+      <ul className="history">
+        {items.map((item) => (
+          <HistoryRow key={item.id} item={item} canRestore={canRestore} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function HistoryRow({ item, canRestore }: { item: HistoryView; canRestore: boolean }) {
+  return (
+    <li className="panel" data-testid="history-row">
+      <HistoryHeading item={item} />
+      <div className="history-actions">
+        <details>
+          <summary>詳細（{item.changes.length} 項目）</summary>
+          <ChangeTable item={item} />
+          <Link to={`/history/${item.id}`}>全文を表示</Link>
+        </details>
+        <RestoreButton item={item} canRestore={canRestore} />
+      </div>
+    </li>
   );
 }
 

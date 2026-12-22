@@ -25,7 +25,8 @@ export class AppServer {
 
   /** 起動し、/healthz が 200 を返すまでのミリ秒を返す。 */
   async start(): Promise<number> {
-    const port = await freePort();
+    // 再起動では、開いたままの画面から続けて使えるように同じポートを使う。
+    const port = this.url ? Number(new URL(this.url).port) : await freePort();
     this.url = `http://localhost:${port}`;
     const began = performance.now();
     const env = { ...process.env, PORT: String(port), DATA_DIR: this.dataDirectory };

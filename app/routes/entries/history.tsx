@@ -11,6 +11,7 @@ import { loadOrThrow, parseId, parsePage } from "../../server/http/forms.server.
 import { entryExists } from "../../server/services/entries.server.ts";
 import { listHistory } from "../../server/services/history.server.ts";
 import { restoreAction } from "../restore-action.ts";
+import { reloadAlways, submitSafely } from "../submission.ts";
 import type { Route } from "./+types/history";
 
 export function loader({ params, url }: Route.LoaderArgs) {
@@ -26,8 +27,9 @@ export function loader({ params, url }: Route.LoaderArgs) {
 
 export const action = restoreAction;
 
-/** 復元に失敗したときも一覧を最新にし、そのまま再試行できるようにする。 */
-export const shouldRevalidate = () => true;
+export const clientAction = submitSafely;
+
+export const shouldRevalidate = reloadAlways;
 
 export default function EntryHistory({ loaderData, actionData }: Route.ComponentProps) {
   const { id, items, page, exists } = loaderData;

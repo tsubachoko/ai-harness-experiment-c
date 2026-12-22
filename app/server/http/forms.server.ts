@@ -1,6 +1,11 @@
 import { data } from "react-router";
 import { BODY_TOO_LARGE } from "../../domain/entry.ts";
-import { DomainError, type DomainErrorCode, type Failure } from "../../domain/errors.ts";
+import {
+  DomainError,
+  type DomainErrorCode,
+  type FailedSubmission,
+  type Failure,
+} from "../../domain/errors.ts";
 import type { RawFields } from "../../domain/fields.ts";
 import { REQUEST_MAX_BYTES } from "../config.server.ts";
 import { logError } from "../logger.server.ts";
@@ -42,12 +47,6 @@ async function readForm(request: Request): Promise<RawFields> {
   for (const [key, value] of form)
     if (typeof value === "string" && !Object.hasOwn(fields, key)) fields[key] = value;
   return fields;
-}
-
-export interface FailedSubmission {
-  failure: Failure;
-  /** 再入力しなくて済むように返す送信値。パスワードは含めない。 */
-  values: RawFields;
 }
 
 /** action の共通処理。拒否も想定外の例外も、理由と入力内容を保ったまま画面へ返す。 */

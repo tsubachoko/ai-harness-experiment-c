@@ -12,6 +12,7 @@ import { HISTORY_PER_PAGE } from "../../server/config.server.ts";
 import { parsePage } from "../../server/http/forms.server.ts";
 import { listHistory } from "../../server/services/history.server.ts";
 import { restoreAction } from "../restore-action.ts";
+import { reloadAlways, submitSafely } from "../submission.ts";
 import type { Route } from "./+types/list";
 
 const TYPE_OPTIONS = [
@@ -37,8 +38,9 @@ export function loader({ url }: Route.LoaderArgs) {
 
 export const action = restoreAction;
 
-/** 復元に失敗したときも一覧を最新にし、そのまま再試行できるようにする。 */
-export const shouldRevalidate = () => true;
+export const clientAction = submitSafely;
+
+export const shouldRevalidate = reloadAlways;
 
 export default function History({ loaderData, actionData }: Route.ComponentProps) {
   const { items, page, actors, filter } = loaderData;

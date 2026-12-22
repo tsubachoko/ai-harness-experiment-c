@@ -57,9 +57,14 @@ test("F-ENTRY-1 1 MB を超える本文を拒否し、1 MB ちょうどは保存
   await fillEntry(page, { body });
   await save(page, "作成しました");
   expect(await (await request.get(`/api/public/${slug}`)).text()).toBe(body);
+});
 
-  // 受信上限（16 MB）を超えても、切断せずに理由を示す。
-  await fillEntry(page, { body: `"${"a".repeat(17 * limit)}"` });
+test("受信上限（16 MB）を超える本文でも、切断せずに理由を示す", async ({ page, slug }) => {
+  await page.goto("/entries/new");
+  await fillEntry(page, { name: "巨大", slug });
+  await page.getByTestId("entry-body").evaluate((element: HTMLTextAreaElement) => {
+    element.value = "a".repeat(17 * 1024 * 1024);
+  });
   await page.getByTestId("entry-save").click();
   await expect(page.getByTestId("message-error")).toContainText("1 MB 以下");
 });
@@ -192,6 +197,21 @@ test("F-ENTRY-7 viewer は内容を閲覧できるが、変更する操作が画
   await viewer.context().close();
 });
 
+test("F-LIST-1 全ロールが一覧を閲覧できる", async ({ page, slug, browser, baseURL }) => {
+  await createEntry(page, { slug, name: "全員に見える" });
+  for (const username of ["admin", "editor", "viewer"]) {
+    const reader = await (await browser.newContext({ baseURL: baseURL ?? "" })).newPage();
+    await login(reader, username);
+    const row = reader.locator(`[data-testid="entry-row"][data-slug="${slug}"]`);
+    for (const text of ["全員に見える", slug, "非公開", "editor"])
+      await expect(row).toContainText(text);
+    // 行のどこを押しても内容を開ける。
+    await row.click();
+    await expect(reader.getByTestId("entry-name")).toHaveValue("全員に見える");
+    await reader.context().close();
+  }
+});
+
 test("F-LIST-2/3/4/5 検索・公開状態・並び順・0 件", async ({ page, slug }) => {
   await createEntry(page, { slug: `${slug}-a`, name: "Alpha Config" });
   await createEntry(page, { slug: `${slug}-b`, name: "Beta", published: true });
@@ -273,4 +293,42 @@ test("N-6 キーボードだけで作成・検索・削除できる", async ({ p
   await expect(page.getByTestId("entry-delete")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("message-success")).toContainText("削除しました");
+});
+
+test("UX-3 エラー一覧のリンクで該当の入力欄へ移動でき、入力もエラーも消えない", async ({
+  page,
+  slug,
+}) => {
+  await page.goto("/entries/new");
+  await fillEntry(page, { name: "残る", slug, body: "{" });
+  await page.getByTestId("entry-save").click();
+  await page.getByTestId("message-error").getByRole("link", { name: "本文" }).click();
+  await expect(page.getByTestId("entry-body")).toBeFocused();
+  await expect(page.getByTestId("message-error")).toBeVisible();
+  await expect(page.getByTestId("entry-name")).toHaveValue("残る");
+});
+
+test.describe("ブラウザのスクリプトが動く前の送信", () => {
+  test("入力も競合検出も失われない", async ({ page, slug, browser, baseURL }) => {
+    await createEntry(page, { slug });
+    const url = page.url();
+    const context = await browser.newContext({ baseURL: baseURL ?? "", javaScriptEnabled: false });
+    const plain = await context.newPage();
+    await login(plain, "editor");
+    await plain.goto(url);
+    await expect(plain.getByTestId("entry-delete")).toBeDisabled();
+    await fillEntry(page, { name: "先" });
+    await save(page, "version 2");
+    await fillEntry(plain, { name: "後", published: true, format: "minified" });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await plain.getByTestId("entry-save").click();
+      await expect(plain.getByTestId("message-error")).toContainText("競合");
+      await expect(plain.getByTestId("entry-name")).toHaveValue("後");
+      await expect(plain.getByTestId("entry-publish")).toBeChecked();
+      await expect(plain.getByTestId("output-format")).toHaveValue("minified");
+    }
+    await plain.goto(url);
+    await expect(plain.getByTestId("entry-name")).toHaveValue("先");
+    await context.close();
+  });
 });

@@ -62,6 +62,28 @@ test("N-1/N-2 初期化の途中で強制終了しても次は正常に起動し
   await client.dispose();
 });
 
+test("N-5 保存時にサーバーへ接続できなくても、理由を示し、復旧後に同じ画面から保存できる", async ({
+  app,
+  page,
+}) => {
+  await app.start();
+  await loginAt(page, app.url);
+  await page.goto(`${app.url}/entries/new`);
+  await page.getByTestId("entry-name").fill("途切れても残る");
+  await page.getByTestId("entry-slug").fill("offline");
+  await page.getByTestId("entry-body").fill("[1]");
+  await expect(page.getByTestId("entry-save")).toBeEnabled();
+  for (const expected of ["作成しました", "version 2"]) {
+    await app.stop("SIGKILL");
+    await page.getByTestId("entry-save").click();
+    await expect(page.getByTestId("message-error")).toContainText("接続できない");
+    await expect(page.getByTestId("entry-name")).toHaveValue("途切れても残る");
+    await app.start();
+    await page.getByTestId("entry-save").click();
+    await expect(page.getByTestId("message-success")).toContainText(expected);
+  }
+});
+
 async function measure(label: string, action: () => Promise<unknown>): Promise<void> {
   const began = performance.now();
   await action();

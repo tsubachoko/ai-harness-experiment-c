@@ -5,6 +5,7 @@ import { takeFlash } from "../server/http/flash.server.ts";
 import { handleSubmission } from "../server/http/forms.server.ts";
 import { isLoggedIn, safeRedirectTarget, startSession } from "../server/http/session.server.ts";
 import type { Route } from "./+types/login";
+import { submitSafely } from "./submission.ts";
 
 export async function loader({ request, url }: Route.LoaderArgs) {
   if (await isLoggedIn(request))
@@ -18,6 +19,8 @@ export function action({ request, url }: Route.ActionArgs) {
     startSession(username, password, safeRedirectTarget(url.searchParams.get("redirectTo"))),
   );
 }
+
+export const clientAction = submitSafely;
 
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const submitting = useNavigation().state !== "idle";
@@ -36,7 +39,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           label="ユーザー名"
           testId="login-username"
           autoComplete="username"
-          defaultValue={actionData?.values.username}
+          defaultValue={actionData?.values?.username}
         />
         <TextField
           name="password"

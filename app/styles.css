@@ -192,7 +192,9 @@ input[type="checkbox"] {
   border-color: var(--error);
 }
 
-[readonly] {
+input[readonly],
+textarea[readonly] {
+  border-style: dashed;
   background: var(--bg);
 }
 
@@ -299,6 +301,10 @@ time {
 /* 行のどこを押しても、行頭のリンクと同じ画面を開く。 */
 .linked-rows tbody tr {
   position: relative;
+}
+
+.linked-rows td:nth-child(-n + 2) {
+  min-width: 9rem;
 }
 
 .linked-rows tbody tr:hover {

@@ -1,3 +1,5 @@
+import type { RawFields } from "./fields.ts";
+
 export type FieldErrors = Record<string, string>;
 
 export type DomainErrorCode = "validation" | "forbidden" | "not_found" | "conflict" | "too_large";
@@ -24,4 +26,10 @@ export interface Failure {
   code: DomainErrorCode | "internal";
   message: string;
   fieldErrors: FieldErrors;
+}
+
+export interface FailedSubmission {
+  failure: Failure;
+  /** 再入力しなくて済むように返す送信値。パスワードは含めない。 */
+  values?: RawFields;
 }

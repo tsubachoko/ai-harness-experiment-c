@@ -7,6 +7,7 @@ import { database } from "../../server/app-database.server.ts";
 import { loadOrThrow, parseId } from "../../server/http/forms.server.ts";
 import { getHistory } from "../../server/services/history.server.ts";
 import { restoreAction } from "../restore-action.ts";
+import { reloadAlways, submitSafely } from "../submission.ts";
 import type { Route } from "./+types/detail";
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -15,7 +16,9 @@ export function loader({ params }: Route.LoaderArgs) {
 
 export const action = restoreAction;
 
-export const shouldRevalidate = () => true;
+export const clientAction = submitSafely;
+
+export const shouldRevalidate = reloadAlways;
 
 export default function HistoryDetail({ loaderData: item, actionData }: Route.ComponentProps) {
   const { role } = useOutletContext<Viewer>();

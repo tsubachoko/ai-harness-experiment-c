@@ -6,6 +6,7 @@ import { handleSubmission, loadOrThrow } from "../../server/http/forms.server.ts
 import { sessionContext } from "../../server/http/session.server.ts";
 import { authorize } from "../../server/services/authorization.server.ts";
 import { createUser } from "../../server/services/users.server.ts";
+import { submitSafely } from "../submission.ts";
 import type { Route } from "./+types/new";
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -22,6 +23,8 @@ export function action({ request, context }: Route.ActionArgs) {
     return redirectWithFlash("/users", { type: "success", message });
   });
 }
+
+export const clientAction = submitSafely;
 
 export default function NewUser({ actionData }: Route.ComponentProps) {
   return (

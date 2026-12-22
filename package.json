@@ -16,6 +16,7 @@
     "vite": "^8.4.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.8",

@@ -8,5 +8,5 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   reporter: [["list"]],
-  use: { ...devices["Desktop Chrome"], locale: "ja-JP", trace: "retain-on-failure" },
+  use: { ...devices["Desktop Chrome"], locale: "ja-JP" },
 });
