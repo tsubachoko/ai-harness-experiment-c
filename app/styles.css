@@ -1,0 +1,402 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f6f8, #14181c);
+  --surface: light-dark(#ffffff, #1d2329);
+  --text: light-dark(#1c2329, #e6eaee);
+  --muted: light-dark(#55616c, #a3afba);
+  --line: light-dark(#cfd6dd, #3a444d);
+  --control-line: light-dark(#7b8792, #7d8994);
+  --accent: light-dark(#1f5f8b, #8cc4ec);
+  --on-accent: light-dark(#ffffff, #10202c);
+  --error: light-dark(#a11d1d, #ffb0a8);
+  --error-bg: light-dark(#fdecea, #41201e);
+  --success: light-dark(#1b6035, #a2dfb6);
+  --success-bg: light-dark(#e8f5ec, #1b3324);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1rem / 1.6 system-ui,
+    "Hiragino Sans",
+    "Noto Sans JP",
+    sans-serif;
+}
+
+main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+main.narrow {
+  max-width: 26rem;
+  padding-top: 10vh;
+}
+
+h1 {
+  margin: 0.5rem 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -100vw;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.site-header nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.site-header nav a {
+  padding: 0.25rem 0;
+  text-decoration: none;
+}
+
+.site-header nav a.active {
+  border-bottom: 3px solid;
+  font-weight: 600;
+}
+
+.brand {
+  font-weight: 700;
+}
+
+.current-user {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.busy {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.heading h1 {
+  flex: 1 1 12rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.field > label {
+  font-weight: 600;
+}
+
+.field.checkbox > label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+}
+
+.field p {
+  margin: 0;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.field-error {
+  color: var(--error);
+  font-weight: 600;
+}
+
+fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+input:not([type="checkbox"]),
+textarea,
+select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+[readonly] {
+  background: var(--bg);
+}
+
+.code,
+code,
+pre {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9375rem;
+}
+
+button,
+.button {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.primary,
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.message {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid;
+  border-radius: 0.375rem;
+}
+
+.message p,
+.message ul {
+  margin: 0;
+}
+
+.message.error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.message.error a {
+  color: inherit;
+}
+
+.message.success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.filters .field:has([type="search"]) {
+  flex: 1 1 16rem;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+th,
+time {
+  white-space: nowrap;
+}
+
+/* 行のどこを押しても、行頭のリンクと同じ画面を開く。 */
+.linked-rows tbody tr {
+  position: relative;
+}
+
+.linked-rows tbody tr:hover {
+  background: var(--bg);
+}
+
+.linked-rows tbody a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.badge {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.badge.public,
+.badge.create,
+.badge.restore,
+.badge.activate {
+  color: var(--success);
+}
+
+.badge.private {
+  color: var(--muted);
+}
+
+.badge.delete,
+.badge.deactivate {
+  color: var(--error);
+}
+
+.empty {
+  padding: 2rem;
+  background: var(--surface);
+  color: var(--muted);
+  text-align: center;
+}
+
+.pagination {
+  display: flex;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+.meta dd {
+  margin: 0 1rem 0 0;
+  color: var(--text);
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history .panel {
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.history-actions details {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+pre {
+  max-height: 24rem;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

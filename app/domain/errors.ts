@@ -18,3 +18,10 @@ export class DomainError extends Error {
 export function validationError(fieldErrors: FieldErrors): DomainError {
   return new DomainError("validation", "入力内容に誤りがあります。", fieldErrors);
 }
+
+/** 失敗した操作について画面へ返す情報。 */
+export interface Failure {
+  code: DomainErrorCode | "internal";
+  message: string;
+  fieldErrors: FieldErrors;
+}

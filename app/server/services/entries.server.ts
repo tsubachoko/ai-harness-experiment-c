@@ -43,6 +43,10 @@ export function getEntry(db: Database, id: number): Entry {
   return entry;
 }
 
+export function entryExists(db: Database, id: number): boolean {
+  return findEntry(db, id) !== undefined;
+}
+
 export function getPublicEntry(db: Database, slug: string): PublicEntry | undefined {
   return findPublishedEntry(db, slug);
 }
