@@ -5,3 +5,7 @@ build/
 .react-router/
 *.log
 .claude/stop-guard.count
+
+test-results/
+playwright-report/
+.e2e-data*/
