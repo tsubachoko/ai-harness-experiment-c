@@ -13,9 +13,13 @@ const SUMMARY_COLUMNS = `id, name, slug, published_version AS publishedVersion, 
 const COLUMNS = `${SUMMARY_COLUMNS}, description, body, output_format AS outputFormat,
   output_envelope AS outputEnvelope, created_at AS createdAt`;
 
-/** 同じミリ秒に更新されたものの前後は、履歴の番号で決める。 */
-const LAST_CHANGE = `(SELECT max(h.id) FROM history h
-  WHERE h.target_type = 'entry' AND h.target_id = entries.id)`;
+/** 内容を保存した履歴の条件。公開や担当者の変更は、内容も更新日時も変えない。 */
+const SAVES_CONTENT = `action IN (${CONTENT_ACTIONS.map((action) => `'${action}'`).join(", ")})`;
+
+/** 同じミリ秒に更新されたものの前後は、内容を保存した履歴の番号で決める。 */
+const LAST_SAVE = `(SELECT h.id FROM history h
+  WHERE h.target_type = 'entry' AND h.target_id = entries.id AND h.${SAVES_CONTENT}
+  ORDER BY h.id DESC LIMIT 1)`;
 
 type Row = Record<string, unknown>;
 
@@ -41,7 +45,7 @@ const PUBLISHED_ENTRY = `
   FROM entries e JOIN history saved
     ON saved.target_type = 'entry' AND saved.target_id = e.id
       AND saved.version = e.published_version
-      AND saved.action IN (${CONTENT_ACTIONS.map((action) => `'${action}'`).join(", ")})
+      AND saved.${SAVES_CONTENT}
   WHERE e.slug = ?`;
 
 export function findPublishedEntry(db: Database, slug: string): PublicEntry | undefined {
@@ -95,7 +99,7 @@ export function searchEntries(
   const rows = db
     .prepare(
       `SELECT ${SUMMARY_COLUMNS} FROM entries WHERE ${where}
-       ORDER BY updated_at DESC, ${LAST_CHANGE} DESC LIMIT ? OFFSET ?`,
+       ORDER BY updated_at DESC, ${LAST_SAVE} DESC LIMIT ? OFFSET ?`,
     )
     .all(...params, page.limit, page.offset);
   const count = db.prepare(`SELECT count(*) AS n FROM entries WHERE ${where}`).get(...params);

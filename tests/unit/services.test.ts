@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Entry, type PublicState, publicStateOf } from "../../app/domain/entry.ts";
 import { DomainError, type DomainErrorCode } from "../../app/domain/errors.ts";
 import type { RawFields } from "../../app/domain/fields.ts";
@@ -38,6 +38,7 @@ beforeEach(() => {
 
 /** どのテストの後でも不変条件が成り立つことを確かめる（DI-2, DI-4, DI-5）。 */
 afterEach(() => {
+  vi.useRealTimers();
   const problems = findIntegrityProblems(db);
   db.close();
   rmSync(directory, { recursive: true });
@@ -219,6 +220,19 @@ describe("エントリ", () => {
     );
   });
 
+  it("F-LIST-4 同じ時刻に保存されたものは保存した順に並び、公開や担当者の変更では入れ替わらない", () => {
+    vi.useFakeTimers({ now: 0, toFake: ["Date"] });
+    const [first, second, third] = ["a", "b", "c"].map((slug) => create({ slug }));
+    if (!first || !second || !third) throw new Error("作成されていません");
+    const order = () => entries.listEntries(db, EVERY_ENTRY, PAGE).items.map(({ slug }) => slug);
+    expect(order()).toEqual(["c", "b", "a"]);
+    publish(first);
+    update(second, { slug: "b", owner: "admin" }, ADMIN);
+    expect(order()).toEqual(["c", "b", "a"]);
+    update(first, { slug: "a" });
+    expect(order()).toEqual(["a", "c", "b"]);
+  });
+
   it("F-LIST-2/3/4 F-OWN-6 検索・公開状態・担当者・並び順", () => {
     const a = create({ slug: "alpha", name: "Éclair 100%" });
     const b = entries.createEntry(db, ADMIN, raw({ slug: "beta", name: "Beta" }));
@@ -292,7 +306,7 @@ describe("エントリ", () => {
       } catch (error) {
         if (!(error instanceof DomainError)) throw error;
       }
-      const { items } = entries.listEntries(db, EVERY_ENTRY, { limit: 10, offset: 0 });
+      const { items } = entries.listEntries(db, EVERY_ENTRY, PAGE);
       expect(items).toHaveLength(alive.size);
       for (const { id, slug } of items)
         expect(entries.getPublicEntry(db, slug)?.body).toBe(published.get(id));
@@ -311,6 +325,7 @@ const asFields = (entry: Entry): RawFields => ({
   outputFormat: entry.outputFormat,
   outputEnvelope: entry.outputEnvelope ? "on" : "",
 });
+const PAGE = { limit: 10, offset: 0 };
 const EVERY_ENTRY = { query: "", state: undefined, owner: undefined };
 
 describe("公開版の分離", () => {
