@@ -1,34 +1,49 @@
 import { Link, useOutletContext } from "react-router";
 import type { Viewer } from "../../components/app-shell.tsx";
-import { SelectField, TextField } from "../../components/fields.tsx";
+import { CheckboxField, SelectField, TextField } from "../../components/fields.tsx";
 import { FilterForm } from "../../components/filter-form.tsx";
 import { Pagination } from "../../components/pagination.tsx";
+import { PublicStateBadge } from "../../components/public-state.tsx";
 import { Timestamp } from "../../components/timestamp.tsx";
-import type { EntrySummary } from "../../domain/entry.ts";
+import {
+  type EntrySummary,
+  PUBLIC_STATES,
+  type PublicState,
+  publicStateOf,
+} from "../../domain/entry.ts";
 import { can } from "../../domain/roles.ts";
 import { database } from "../../server/app-database.server.ts";
 import { ENTRIES_PER_PAGE } from "../../server/config.server.ts";
 import { parsePage } from "../../server/http/forms.server.ts";
+import { sessionContext } from "../../server/http/session.server.ts";
 import { listEntries } from "../../server/services/entries.server.ts";
 import type { Route } from "./+types/list";
 
-const STATUS_OPTIONS = [
+const STATE_OPTIONS = [
   { value: "", label: "すべて" },
-  { value: "public", label: "公開のみ" },
-  { value: "private", label: "非公開のみ" },
-];
+  { value: "published", label: "公開中" },
+  { value: "unpublished", label: "非公開" },
+  { value: "stale", label: "未公開の変更あり" },
+] satisfies { value: PublicState | ""; label: string }[];
 
-export function loader({ url }: Route.LoaderArgs) {
+export function loader({ url, context }: Route.LoaderArgs) {
+  const { user } = context.get(sessionContext);
   const query = url.searchParams.get("q")?.trim() ?? "";
-  const status = url.searchParams.get("status") ?? "";
-  const published = status === "public" ? true : status === "private" ? false : undefined;
+  const requested = url.searchParams.get("state") ?? "";
+  const state = Object.hasOwn(PUBLIC_STATES, requested) ? (requested as PublicState) : undefined;
+  const mine = url.searchParams.has("mine");
   const page = parsePage(url, ENTRIES_PER_PAGE);
-  const { items, total } = listEntries(database(), { query, published }, page);
-  return { items, page: { ...page, total }, query, status, filtered: query !== "" || !!status };
+  const { items, total } = listEntries(
+    database(),
+    { query, state, owner: mine ? user.username : undefined },
+    page,
+  );
+  const filtered = query !== "" || state !== undefined || mine;
+  return { items, page: { ...page, total }, query, state, mine, filtered };
 }
 
 export default function EntryList({ loaderData }: Route.ComponentProps) {
-  const { items, page, query, status, filtered } = loaderData;
+  const { items, page, query, state, mine, filtered } = loaderData;
   const { role } = useOutletContext<Viewer>();
   return (
     <>
@@ -50,11 +65,17 @@ export default function EntryList({ loaderData }: Route.ComponentProps) {
           defaultValue={query}
         />
         <SelectField
-          name="status"
+          name="state"
           label="公開状態"
-          testId="entry-status-filter"
-          options={STATUS_OPTIONS}
-          defaultValue={status}
+          testId="entry-state-filter"
+          options={STATE_OPTIONS}
+          defaultValue={state ?? ""}
+        />
+        <CheckboxField
+          name="mine"
+          label="自分の担当のみ"
+          testId="entry-mine"
+          defaultChecked={mine}
         />
       </FilterForm>
       <div data-testid="entry-list">
@@ -80,13 +101,20 @@ function EntryTable({ items }: { items: EntrySummary[] }) {
             <th scope="col">名前</th>
             <th scope="col">slug</th>
             <th scope="col">公開状態</th>
+            <th scope="col">担当者</th>
             <th scope="col">更新日時</th>
             <th scope="col">更新者</th>
           </tr>
         </thead>
         <tbody>
           {items.map((entry) => (
-            <tr key={entry.id} data-testid="entry-row" data-slug={entry.slug}>
+            <tr
+              key={entry.id}
+              data-testid="entry-row"
+              data-slug={entry.slug}
+              data-state={publicStateOf(entry)}
+              data-owner={entry.owner}
+            >
               <td>
                 <Link to={`/entries/${entry.id}`}>{entry.name}</Link>
               </td>
@@ -94,10 +122,9 @@ function EntryTable({ items }: { items: EntrySummary[] }) {
                 <code>{entry.slug}</code>
               </td>
               <td>
-                <span className={`badge ${entry.published ? "public" : "private"}`}>
-                  {entry.published ? "公開" : "非公開"}
-                </span>
+                <PublicStateBadge entry={entry} />
               </td>
+              <td>{entry.owner}</td>
               <td>
                 <Timestamp value={entry.updatedAt} />
               </td>

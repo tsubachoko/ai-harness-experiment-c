@@ -4,7 +4,6 @@ import { HistoryList } from "../../components/history-list.tsx";
 import { FailureMessage } from "../../components/messages.tsx";
 import { Pagination } from "../../components/pagination.tsx";
 import { DomainError } from "../../domain/errors.ts";
-import { can } from "../../domain/roles.ts";
 import { database } from "../../server/app-database.server.ts";
 import { HISTORY_PER_PAGE } from "../../server/config.server.ts";
 import { loadOrThrow, parseId, parsePage } from "../../server/http/forms.server.ts";
@@ -33,7 +32,7 @@ export const shouldRevalidate = reloadAlways;
 
 export default function EntryHistory({ loaderData, actionData }: Route.ComponentProps) {
   const { id, items, page, exists } = loaderData;
-  const { role } = useOutletContext<Viewer>();
+  const viewer = useOutletContext<Viewer>();
   const slug = items[0]?.targetKey;
   return (
     <>
@@ -43,11 +42,11 @@ export default function EntryHistory({ loaderData, actionData }: Route.Component
         {exists ? (
           <Link to={`/entries/${id}`}>エントリへ戻る</Link>
         ) : (
-          "このエントリは削除されています。復元すると非公開の状態で戻ります。"
+          "このエントリは削除されています。復元すると非公開の状態で戻り、復元した人が担当者になります。"
         )}
       </p>
       <FailureMessage failure={actionData?.failure} />
-      <HistoryList items={items} canRestore={can(role, "entry:write")} />
+      <HistoryList items={items} viewer={viewer} />
       <Pagination page={page} />
     </>
   );

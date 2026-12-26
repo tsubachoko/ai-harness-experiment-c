@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { createEntry, expect, login, loginDirectly, test } from "./fixtures.ts";
+import { createEntry, expect, login, loginDirectly, save, test } from "./fixtures.ts";
 
 /** 画面を通さない直接リクエストの検証（F-AUTH-5, N-4, ST-3, SE-1, SE-5）。 */
 
@@ -18,6 +18,8 @@ test("書き込みはロールごとにサーバーが拒否する", async ({ pa
     ["/entries/new", { ...validEntry, slug: `${slug}-new` }],
     [entryUrl, { ...validEntry, slug, version: "1" }],
     [entryUrl, { intent: "delete", version: "1" }],
+    [entryUrl, { intent: "publish", version: "1" }],
+    [entryUrl, { intent: "unpublish", version: "1" }],
     [`${entryUrl}/history`, restore],
     ["/history", restore],
     [`/history/${restore.historyId}`, restore],
@@ -68,7 +70,7 @@ test("N-4 不正な送信に 5xx を返さず、理由を返す", async ({ reque
     ["壊れた multipart", { headers: { "Content-Type": "multipart/form-data" }, data: "x" }, 400],
     ["全項目なし", { form: {} }, 400],
     ["不正な列挙値", { form: { ...validEntry, slug, outputFormat: "__proto__" } }, 400],
-    ["不正な真偽値", { form: { ...validEntry, slug, published: "yes?" } }, 400],
+    ["不正な真偽値", { form: { ...validEntry, slug, outputEnvelope: "yes?" } }, 400],
     ["制御文字", { form: { ...validEntry, slug, name: "a\0b" } }, 400],
     ["長大な slug", { form: { ...validEntry, slug: "a-".repeat(50_000) } }, 400],
     [
@@ -145,8 +147,7 @@ test("極端に深い入れ子の本文を整形して配信しても、サー�
   expect((await request.get("/healthz")).status()).toBe(200);
   abort.abort();
   await page.getByTestId("output-format").selectOption("minified");
-  await page.getByTestId("entry-save").click();
-  await expect(page.getByTestId("message-success")).toBeVisible();
+  await save(page, "version 2");
   expect(await (await request.get(`/api/public/${slug}`)).text()).toBe(body);
 });
 

@@ -76,7 +76,6 @@ export interface EntryInput {
   name?: string;
   description?: string;
   body?: string;
-  published?: boolean;
   format?: "pretty" | "minified";
   envelope?: boolean;
 }
@@ -87,8 +86,6 @@ export async function fillEntry(page: Page, input: Partial<EntryInput>): Promise
   if (input.description !== undefined)
     await page.getByTestId("entry-description").fill(input.description);
   if (input.body !== undefined) await page.getByTestId("entry-body").fill(input.body);
-  if (input.published !== undefined)
-    await page.getByTestId("entry-publish").setChecked(input.published);
   if (input.format) await page.getByTestId("output-format").selectOption(input.format);
   if (input.envelope !== undefined)
     await page.getByTestId("output-envelope").setChecked(input.envelope);
@@ -99,11 +96,25 @@ export async function save(page: Page, expected: string): Promise<void> {
   await expect(page.getByTestId("message-success")).toContainText(expected);
 }
 
-export async function createEntry(page: Page, input: EntryInput): Promise<void> {
+/** 保存済みの内容を公開する。 */
+export async function publish(page: Page): Promise<void> {
+  await page.getByTestId("entry-publish").click();
+  await expect(page.getByTestId("message-success")).toContainText("公開しました");
+}
+
+export async function createEntry(
+  page: Page,
+  { published, ...input }: EntryInput & { published?: boolean },
+): Promise<void> {
   await page.goto("/entries");
   await page.getByTestId("entry-new").click();
   await fillEntry(page, { name: input.slug, body: '{"a":1}', ...input });
   await save(page, "作成しました");
+  if (published) await publish(page);
+}
+
+export function entryRow(page: Page, slug: string) {
+  return page.locator(`[data-testid="entry-row"][data-slug="${slug}"]`);
 }
 
 export async function createUser(

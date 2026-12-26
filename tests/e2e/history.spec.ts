@@ -7,7 +7,7 @@ test("F-HIST-1/3 エントリの履歴だけを新しい順に、変更前後の
   await login(page, "editor");
   await createEntry(page, { slug: `${slug}-other` });
   await createEntry(page, { slug, name: "旧名" });
-  await fillEntry(page, { name: "新名", published: true });
+  await fillEntry(page, { name: "新名", envelope: true });
   await save(page, "version 2");
   await page.getByTestId("entry-history").click();
   const rows = page.getByTestId("history-row");
@@ -21,7 +21,7 @@ test("F-HIST-1/3 エントリの履歴だけを新しい順に、変更前後の
   await expect(rows.last()).toContainText("作成");
   await rows.first().getByRole("link", { name: "全文を表示" }).click();
   await expect(page.getByRole("heading", { name: "変更の詳細" })).toBeVisible();
-  await expect(page.getByRole("row", { name: "公開設定" })).toContainText("true");
+  await expect(page.getByRole("row", { name: "エンベロープ" })).toContainText("true");
 });
 
 test("F-HIST-2 種別・識別子・操作者で絞り込める", async ({ page, slug }) => {
@@ -66,6 +66,8 @@ test("F-HIST-4 過去の時点に復元し、新しい version と「復元」�
   expect(dialogs.at(-1)).toContain("新しい version として保存");
   await expect(page.getByTestId("entry-name")).toHaveValue("一");
   await expect(page.getByTestId("output-format")).toHaveValue("pretty");
+  // 公開中のまま、配信される本文は公開した時点のもの（F-PUB-6）。
+  await expect(page.getByTestId("entry-public-state")).toHaveAttribute("data-state", "stale");
   expect(await (await request.get(`/api/public/${slug}`)).text()).toBe("1");
   await page.getByTestId("entry-history").click();
   await expect(page.getByTestId("history-row").first()).toContainText("復元");

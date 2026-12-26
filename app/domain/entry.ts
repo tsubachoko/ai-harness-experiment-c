@@ -8,12 +8,19 @@ export interface EntryContent {
   slug: string;
   description: string;
   body: string;
-  published: boolean;
   outputFormat: OutputFormat;
   outputEnvelope: boolean;
 }
 
-export interface Entry extends EntryContent {
+/** 履歴から再現できる状態（F-HIST-6）。内容に、公開と担当者を加えたもの。 */
+export interface EntryState extends EntryContent {
+  /** 公開版の version。null は非公開。 */
+  publishedVersion: number | null;
+  /** 担当者のユーザー名。 */
+  owner: string;
+}
+
+export interface Entry extends EntryState {
   id: number;
   version: number;
   createdAt: string;
@@ -23,26 +30,37 @@ export interface Entry extends EntryContent {
 
 export type EntrySummary = Pick<
   Entry,
-  "id" | "name" | "slug" | "published" | "version" | "updatedAt" | "updatedBy"
+  "id" | "name" | "slug" | "publishedVersion" | "owner" | "version" | "updatedAt" | "updatedBy"
 >;
+
+/** 公開状態（変更書 3.1）。値は data-state 属性と、一覧の絞り込みの値を兼ねる。 */
+export const PUBLIC_STATES = {
+  unpublished: "非公開",
+  published: "公開中",
+  stale: "公開中・未公開の変更あり",
+} as const;
+export type PublicState = keyof typeof PUBLIC_STATES;
+
+export function publicStateOf(entry: Pick<Entry, "publishedVersion" | "version">): PublicState {
+  if (entry.publishedVersion === null) return "unpublished";
+  return entry.publishedVersion === entry.version ? "published" : "stale";
+}
 
 export const ENTRY_DEFAULTS: EntryContent = {
   name: "",
   slug: "",
   description: "",
   body: "",
-  published: false,
   outputFormat: "pretty",
   outputEnvelope: false,
 };
 
-/** 履歴に記録する属性の一覧。restorable は F-HIST-4 の復元対象。 */
+/** 内容の属性の一覧。restorable は F-HIST-4 の復元対象。 */
 export const ENTRY_ATTRIBUTES = {
   name: { label: "名前", kind: "text", restorable: true },
   slug: { label: "slug", kind: "text", restorable: false },
   description: { label: "説明", kind: "text", restorable: true },
   body: { label: "本文（JSON）", kind: "text", restorable: true },
-  published: { label: "公開設定", kind: "boolean", restorable: false },
   outputFormat: { label: "出力形式", kind: "text", restorable: true },
   outputEnvelope: { label: "エンベロープ", kind: "boolean", restorable: true },
 } as const satisfies Record<
@@ -52,6 +70,12 @@ export const ENTRY_ATTRIBUTES = {
 
 export type EntryAttribute = keyof EntryContent;
 export const ENTRY_ATTRIBUTE_NAMES = Object.keys(ENTRY_ATTRIBUTES) as EntryAttribute[];
+
+/** 内容ではない状態の属性。変わっても version は増えない。 */
+export const ENTRY_STATUS_LABELS = {
+  publishedVersion: "公開版の version",
+  owner: "担当者",
+} as const satisfies Record<Exclude<keyof EntryState, EntryAttribute>, string>;
 
 const BODY_LIMIT_LABEL = `${ENTRY_LIMITS.bodyMaxBytes / 1024 / 1024} MB`;
 export const BODY_TOO_LARGE = `${BODY_LIMIT_LABEL} 以下にしてください`;
@@ -110,7 +134,6 @@ export function readEntryContent(
     slug: readSlug(fields, isSlugTaken),
     description: readDescription(fields),
     body: readBody(fields),
-    published: fields.boolean("published"),
     outputFormat: fields.choice("outputFormat", OUTPUT_FORMATS),
     outputEnvelope: fields.boolean("outputEnvelope"),
   };
@@ -126,6 +149,9 @@ export function parseEntryContent(
   return content;
 }
 
+/**
+ * 配信に必要な値。slug と出力設定は現在のもの、version・updatedAt・body は公開版のもの。
+ */
 export type PublicEntry = Pick<
   Entry,
   "slug" | "version" | "updatedAt" | "body" | "outputFormat" | "outputEnvelope"

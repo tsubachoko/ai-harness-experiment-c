@@ -11,7 +11,9 @@ function currentQuery(form: HTMLFormElement): string {
 /** URL の条件をフォームへ写す。 */
 function fillForm(form: HTMLFormElement, params: URLSearchParams): void {
   for (const control of form.elements)
-    if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement)
+    if (control instanceof HTMLInputElement && control.type === "checkbox")
+      control.checked = params.has(control.name);
+    else if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement)
       control.value = params.get(control.name) ?? "";
 }
 

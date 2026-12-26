@@ -1,0 +1,38 @@
+{
+  "pub-pretty": {
+    "status": 200,
+    "body": "{\n  \"b\": 12345678901234567890,\n  \"a\": [\n    1.0,\n    {}\n  ],\n  \"u\": \"あ\"\n}"
+  },
+  "pub-envelope": {
+    "status": 200,
+    "body": "{\"slug\":\"pub-envelope\",\"version\":3,\"updatedAt\":\"2026-12-26T15:49:54.033Z\",\"data\":{\"rev\":2}}"
+  },
+  "draft": {
+    "status": 404,
+    "body": "{\"error\":\"Not Found\"}"
+  },
+  "withdrawn": {
+    "status": 404,
+    "body": "{\"error\":\"Not Found\"}"
+  },
+  "before-rename": {
+    "status": 404,
+    "body": "{\"error\":\"Not Found\"}"
+  },
+  "after-rename": {
+    "status": 200,
+    "body": "\"x\""
+  },
+  "revived": {
+    "status": 200,
+    "body": "{\n  \"slug\": \"revived\",\n  \"version\": 3,\n  \"updatedAt\": \"2026-12-26T15:49:54.100Z\",\n  \"data\": {\n    \"n\": 1\n  }\n}"
+  },
+  "by-former": {
+    "status": 200,
+    "body": "{}"
+  },
+  "deleted": {
+    "status": 404,
+    "body": "{\"error\":\"Not Found\"}"
+  }
+}

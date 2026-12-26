@@ -133,7 +133,7 @@ describe("F-ENTRY-1 エントリの検証", () => {
     ["body は文字数でなくバイト数", "body", { body: `"${"あ".repeat(400_000)}"` }],
     ["outputFormat 不正", "outputFormat", { outputFormat: "yaml" }],
     ["outputFormat 欠落", "outputFormat", { outputFormat: undefined }],
-    ["published 不正", "published", { published: "maybe" }],
+    ["outputEnvelope 不正", "outputEnvelope", { outputEnvelope: "maybe" }],
   ])("拒否する: %s", (_, field, patch) => expect(errorsFor(patch)).toEqual([field]));
 
   it("誤りをまとめて返し、slug の重複も含める", () => {

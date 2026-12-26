@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
+import { PUBLIC_STATES, publicStateOf } from "../domain/entry.ts";
 import { database } from "../server/app-database.server.ts";
 import { redirectWithFlash } from "../server/http/flash.server.ts";
 import { handleSubmission, parseId } from "../server/http/forms.server.ts";
@@ -10,7 +11,7 @@ export function restoreAction({ request, context }: ActionFunctionArgs) {
   const { user } = context.get(sessionContext);
   return handleSubmission(request, (fields) => {
     const entry = restoreEntry(database(), user.id, parseId(fields.historyId), fields);
-    const message = `「${entry.name}」を復元しました（version ${entry.version}、${entry.published ? "公開中" : "非公開"}）。`;
+    const message = `「${entry.name}」を復元しました（version ${entry.version}、${PUBLIC_STATES[publicStateOf(entry)]}）。`;
     return redirectWithFlash(`/entries/${entry.id}`, { type: "success", message });
   });
 }

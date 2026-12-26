@@ -6,7 +6,6 @@ import { HistoryList } from "../../components/history-list.tsx";
 import { FailureMessage } from "../../components/messages.tsx";
 import { Pagination } from "../../components/pagination.tsx";
 import { TARGET_TYPES, type TargetType } from "../../domain/history.ts";
-import { can } from "../../domain/roles.ts";
 import { database } from "../../server/app-database.server.ts";
 import { HISTORY_PER_PAGE } from "../../server/config.server.ts";
 import { parsePage } from "../../server/http/forms.server.ts";
@@ -44,7 +43,7 @@ export const shouldRevalidate = reloadAlways;
 
 export default function History({ loaderData, actionData }: Route.ComponentProps) {
   const { items, page, actors, filter } = loaderData;
-  const { role } = useOutletContext<Viewer>();
+  const viewer = useOutletContext<Viewer>();
   const actorOptions = [
     { value: "", label: "すべて" },
     ...actors.map((actor) => ({ value: actor, label: actor })),
@@ -77,7 +76,7 @@ export default function History({ loaderData, actionData }: Route.ComponentProps
           defaultValue={filter.actor}
         />
       </FilterForm>
-      <HistoryList items={items} canRestore={can(role, "entry:write")} />
+      <HistoryList items={items} viewer={viewer} />
       <Pagination page={page} />
     </>
   );

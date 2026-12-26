@@ -325,15 +325,23 @@ time {
   white-space: nowrap;
 }
 
-.badge.public,
+.badge.published,
+.badge.publish,
 .badge.create,
 .badge.restore,
 .badge.activate {
   color: var(--success);
 }
 
-.badge.private {
+.badge.unpublished,
+.badge.unpublish {
   color: var(--muted);
+}
+
+.badge.stale {
+  border-style: dashed;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .badge.delete,
@@ -346,6 +354,12 @@ time {
   background: var(--surface);
   color: var(--muted);
   text-align: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .pagination {
