@@ -46,6 +46,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
 a {
   color: var(--accent);
 }
@@ -149,6 +154,10 @@ a {
 }
 
 .field p {
+  margin: 0;
+}
+
+.panel p.hint {
   margin: 0;
 }
 

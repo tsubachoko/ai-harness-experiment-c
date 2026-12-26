@@ -95,7 +95,8 @@ export default function EditEntry({ loaderData, actionData }: Route.ComponentPro
       <EntryMeta entry={entry} />
       {!canChange && can(viewer.role, "entry:write") && (
         <p className="hint">
-          担当者ではないため閲覧のみできます。変更できるのは担当者（{entry.owner}）と admin です。
+          閲覧のみできます。このエントリの担当者は「{entry.owner}」です。変更できるのは担当者本人と
+          admin だけです。
         </p>
       )}
       <PublicationPanel entry={entry} canChange={canChange} />

@@ -51,7 +51,7 @@ test("F-OWN-2 他人が担当のエントリは閲覧だけでき、直接リク
   await reader.goto(url);
   await expect(reader.getByTestId("entry-body")).toHaveValue('"見える"');
   await expect(reader.getByTestId("entry-body")).not.toBeEditable();
-  await expect(reader.locator("main")).toContainText("担当者（admin）");
+  await expect(reader.locator("main")).toContainText("担当者は「admin」");
   for (const id of ["save", "delete", "publish", "unpublish", "owner"])
     await expect(reader.getByTestId(`entry-${id}`)).toHaveCount(0);
   await reader.getByTestId("entry-history").click();
