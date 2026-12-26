@@ -11,7 +11,7 @@ import {
   test,
 } from "./fixtures.ts";
 
-/** 公開版の分離（変更書 3 章）。 */
+/** 公開版の分離（変更書 3 章）と条件付き取得（変更書 5 章）。 */
 
 test.beforeEach(async ({ page }) => login(page, "editor"));
 
@@ -109,6 +109,72 @@ test("F-LIST-1/3 一覧の行が 3 つの公開状態を示し、状態ごとに
     await expect(rows).toHaveAttribute("data-slug", `${slug}-${suffix}`);
     await page.getByTestId("entry-state-filter").selectOption("");
     await expect(rows).toHaveCount(3);
+  }
+});
+
+test("F-API-1/2/3/4 ETag が一致すれば 304、公開版や出力設定が変われば 200、非公開なら 404", async ({
+  page,
+  slug,
+  request,
+}) => {
+  const path = `/api/public/${slug}`;
+  const get = (tag?: string, method = "GET") =>
+    request.fetch(path, { method, headers: tag ? { "If-None-Match": tag } : {} });
+  const currentTag = async () => {
+    const response = await get();
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-cache");
+    return response.headers().etag ?? "";
+  };
+  await createEntry(page, { slug, body: "1" });
+  expect((await get("*")).status()).toBe(404);
+  await publish(page);
+  const first = await currentTag();
+  expect(first).toMatch(/^".+"$/);
+
+  for (const tag of [first, `W/${first}`, `"other", ${first}`, "*"]) {
+    const response = await get(tag);
+    expect(response.status(), tag).toBe(304);
+    expect(response.headers().etag).toBe(first);
+    expect((await response.body()).length).toBe(0);
+  }
+  expect((await get(first, "HEAD")).status()).toBe(304);
+  const mismatch = await get('"other"');
+  expect(mismatch.status()).toBe(200);
+  expect(await mismatch.text()).toBe("1");
+
+  // 本文の保存だけでは配信内容が変わらないので、304 のまま。
+  await fillEntry(page, { body: "2" });
+  await save(page, "version 2");
+  expect((await get(first)).status()).toBe(304);
+
+  const seen = new Set([first]);
+  const expectChanged = async () => {
+    for (const tag of seen) expect((await get(tag)).status()).toBe(200);
+    const tag = await currentTag();
+    expect(seen.has(tag)).toBe(false);
+    seen.add(tag);
+  };
+  await publish(page);
+  await expectChanged();
+  await fillEntry(page, { format: "minified" });
+  await save(page, "version 3");
+  await expectChanged();
+  await fillEntry(page, { envelope: true });
+  await save(page, "version 4");
+  await expectChanged();
+  // 本文が同じでも、公開版を更新したら古い ETag は使えない（F-API-4）。
+  await publish(page);
+  await expectChanged();
+
+  await page.getByTestId("entry-unpublish").click();
+  await expect(page.getByTestId("message-success")).toContainText("非公開にしました");
+  const missing = await request.get("/api/public/does-not-exist");
+  for (const tag of [undefined, ...seen, "*"]) {
+    const response = await get(tag);
+    expect(response.status()).toBe(404);
+    expect(response.headers().etag).toBeUndefined();
+    expect(await response.text()).toBe(await missing.text());
   }
 });
 
