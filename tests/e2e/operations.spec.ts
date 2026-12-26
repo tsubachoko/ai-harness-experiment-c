@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { test as base, expect, type Page, request as requests } from "@playwright/test";
+import { VERSION_1_RESPONSES, writeVersion1Data } from "../support/v1-data.ts";
 import { loginDirectly } from "./fixtures.ts";
 import { AppServer } from "./server.ts";
 
@@ -26,11 +27,14 @@ test("N-1 書き込み中に強制終了しても、応答済みの操作は残�
     const writer = async (id: number) => {
       for (let n = 0; running; n++) {
         const slug = `r${round}-w${id}-${n}`;
-        const form = { name: slug, slug, body: `"${"x".repeat(20_000)}"`, published: "on" };
-        const response = await client
-          .post("/entries/new", { form, maxRedirects: 0 })
-          .catch(() => undefined);
-        if (response?.status() === 302) acknowledged.push(slug);
+        const post = (url: string, form: Record<string, string>) =>
+          client.post(url, { form, maxRedirects: 0 }).catch(() => undefined);
+        const body = `"${"x".repeat(20_000)}"`;
+        const created = await post("/entries/new", { name: slug, slug, body });
+        const url = created?.headers().location;
+        if (created?.status() !== 302 || !url) continue;
+        const published = await post(url, { intent: "publish", version: "1" });
+        if (published?.status() === 302) acknowledged.push(slug);
       }
     };
     const writers = [0, 1, 2, 3].map(writer);
@@ -84,6 +88,51 @@ test("N-5 保存時にサーバーへ接続できなくても、理由を示し�
   }
 });
 
+test("N-7 旧版のデータで起動すると、配信内容を保ったまま移行し、以後も使える", async ({
+  app,
+  page,
+}) => {
+  writeVersion1Data(app.dataDirectory);
+  // 移行の途中で強制終了しても、次の起動でやり直せる。
+  for (const delay of [80, 120, 160, 200]) {
+    const starting = app.start().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    await app.stop("SIGKILL");
+    await Promise.race([starting, new Promise((resolve) => setTimeout(resolve, 50))]);
+  }
+  const checkResponses = async () => {
+    for (const [slug, expected] of Object.entries(VERSION_1_RESPONSES)) {
+      const response = await fetch(`${app.url}/api/public/${slug}`);
+      expect({ status: response.status, body: await response.text() }, slug).toEqual(expected);
+    }
+  };
+  await app.start();
+  await checkResponses();
+  const migrated = app.checkData();
+  expect(migrated).toContain("エントリ 7 件");
+  await app.stop();
+  await app.start();
+  await checkResponses();
+  expect(app.checkData()).toBe(migrated);
+
+  await loginAt(page, app.url, "admin");
+  await expect(page.locator('[data-testid="entry-row"][data-owner="admin"]')).toHaveCount(7);
+  await page.goto(`${app.url}/history?target=pub-pretty`);
+  const row = page.getByTestId("history-row").first();
+  await expect(row).toContainText("移行");
+  await row.locator("summary").click();
+  await expect(row.getByRole("row", { name: "公開設定" })).toContainText("true（なし）");
+  await page.goto(`${app.url}/entries?q=pub-pretty`);
+  await page.getByTestId("entry-row").getByRole("link").click();
+  await page.getByTestId("entry-body").fill("2");
+  await page.getByTestId("entry-save").click();
+  await expect(page.getByTestId("message-success")).toContainText("version 1 のまま");
+  await checkResponses();
+  await page.getByTestId("entry-publish").click();
+  await expect(page.getByTestId("message-success")).toContainText("version 2 を公開しました");
+  expect(await (await fetch(`${app.url}/api/public/pub-pretty`)).text()).toBe("2");
+});
+
 async function measure(label: string, action: () => Promise<unknown>): Promise<void> {
   const began = performance.now();
   await action();
@@ -133,10 +182,10 @@ test("N-3 エントリ 500 件・履歴 5000 件で、一覧・検索・履歴�
   });
 });
 
-async function loginAt(page: Page, url: string): Promise<void> {
+async function loginAt(page: Page, url: string, username = "editor"): Promise<void> {
   await page.goto(`${url}/login`);
-  await page.getByTestId("login-username").fill("editor");
-  await page.getByTestId("login-password").fill("editor1234");
+  await page.getByTestId("login-username").fill(username);
+  await page.getByTestId("login-password").fill(`${username}1234`);
   await page.getByTestId("login-submit").click();
   await expect(page.getByTestId("logout")).toBeVisible();
 }

@@ -12,11 +12,14 @@ import {
   listChanges,
   searchHistory,
 } from "../repositories/history.server.ts";
+import { ownerOf } from "./entries.server.ts";
 
 export interface HistoryItem extends HistoryRecord {
   changes: ChangePreview[];
   /** 同じ対象の最新の履歴番号。復元時の競合検出に使う。 */
   latest: number;
+  /** 対象のエントリの担当者。復元できるかの判断に使う。ユーザーの履歴では null。 */
+  owner: string | null;
 }
 
 function withDetails(db: Database, record: HistoryRecord, maxLength?: number): HistoryItem {
@@ -24,6 +27,7 @@ function withDetails(db: Database, record: HistoryRecord, maxLength?: number): H
     ...record,
     changes: listChanges(db, record.id, maxLength),
     latest: findLatestHistory(db, record.targetType, record.targetId)?.id ?? record.id,
+    owner: record.targetType === "entry" ? ownerOf(db, record.targetId) : null,
   };
 }
 

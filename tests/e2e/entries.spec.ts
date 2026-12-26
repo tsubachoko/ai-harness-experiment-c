@@ -1,16 +1,25 @@
-import { createEntry, expect, fillEntry, login, save, test } from "./fixtures.ts";
+import {
+  createEntry,
+  entryRow,
+  expect,
+  fillEntry,
+  login,
+  publish,
+  save,
+  test,
+} from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => login(page, "editor"));
 
 test("F-ENTRY-1 作成し、一覧・公開エンドポイントに反映される", async ({ page, slug, request }) => {
   await createEntry(page, { slug, name: "設定", body: '{ "b": [1, {}], "a": "あ" }' });
-  await expect(page.getByTestId("entry-publish")).not.toBeChecked();
+  await expect(page.getByTestId("entry-public-state")).toHaveAttribute("data-state", "unpublished");
   await expect(page.getByTestId("output-format")).toHaveValue("pretty");
   await expect(page.getByTestId("output-envelope")).not.toBeChecked();
   expect((await request.get(`/api/public/${slug}`)).status()).toBe(404);
 
   await page.getByTestId("nav-entries").click();
-  const row = page.locator(`[data-testid="entry-row"][data-slug="${slug}"]`);
+  const row = entryRow(page, slug);
   await expect(row).toContainText("設定");
   await expect(row).toContainText("非公開");
   await expect(row).toContainText("editor");
@@ -19,7 +28,7 @@ test("F-ENTRY-1 作成し、一覧・公開エンドポイントに反映され�
 
 test("F-ENTRY-1 制約違反は項目と理由を示し、入力を保ったまま保存しない", async ({ page, slug }) => {
   await page.goto("/entries/new");
-  await fillEntry(page, { name: "", slug: "Bad_Slug", body: '{\n  "a": 1,\n}', published: true });
+  await fillEntry(page, { name: "", slug: "Bad_Slug", body: '{\n  "a": 1,\n}', envelope: true });
   await page.getByTestId("entry-save").click();
   const error = page.getByTestId("message-error");
   await expect(error).toBeFocused();
@@ -30,7 +39,7 @@ test("F-ENTRY-1 制約違反は項目と理由を示し、入力を保ったま�
   await expect(page.getByTestId("entry-slug")).toHaveAccessibleDescription(
     /形式が正しくありません/,
   );
-  await expect(page.getByTestId("entry-publish")).toBeChecked();
+  await expect(page.getByTestId("output-envelope")).toBeChecked();
 
   // 直せばそのまま保存できる（ST-5）。
   await fillEntry(page, { name: "直した", slug, body: "[]" });
@@ -50,12 +59,13 @@ test("F-ENTRY-1 1 MB を超える本文を拒否し、1 MB ちょうどは保存
 }) => {
   const limit = 1024 * 1024;
   await page.goto("/entries/new");
-  await fillEntry(page, { name: "大", slug, body: `"${"a".repeat(limit - 1)}"`, published: true });
+  await fillEntry(page, { name: "大", slug, body: `"${"a".repeat(limit - 1)}"` });
   await page.getByTestId("entry-save").click();
   await expect(page.getByTestId("message-error")).toContainText("本文（JSON）: 1 MB 以下");
   const body = `"${'\\"'.repeat(limit / 2 - 1)}"`;
   await fillEntry(page, { body });
   await save(page, "作成しました");
+  await publish(page);
   expect(await (await request.get(`/api/public/${slug}`)).text()).toBe(body);
 });
 
@@ -90,6 +100,7 @@ test("F-ENTRY-2/6 全属性を編集でき、出力設定は即座に配信へ�
 
   await fillEntry(page, { envelope: true });
   await save(page, "version 3");
+  await publish(page);
   const envelope = JSON.parse(await publicBody());
   expect(Object.keys(envelope)).toEqual(["slug", "version", "updatedAt", "data"]);
   expect(envelope).toMatchObject({ slug, version: 3, data: value });
@@ -103,8 +114,8 @@ test("F-ENTRY-2/6 全属性を編集でき、出力設定は即座に配信へ�
   expect((await request.get(`/api/public/${slug}`)).status()).toBe(404);
   expect(JSON.parse(await publicBody(renamed)).slug).toBe(renamed);
 
-  await fillEntry(page, { published: false });
-  await save(page, "version 5");
+  await page.getByTestId("entry-unpublish").click();
+  await expect(page.getByTestId("message-success")).toContainText("非公開にしました");
   expect((await request.get(`/api/public/${renamed}`)).status()).toBe(404);
 });
 
@@ -178,19 +189,19 @@ test("F-ENTRY-7 viewer は内容を閲覧できるが、変更する操作が画
   browser,
   baseURL,
 }) => {
-  await createEntry(page, { slug, body: '"見える"' });
+  await createEntry(page, { slug, body: '"見える"', published: true });
   const viewer = await (await browser.newContext({ baseURL: baseURL ?? "" })).newPage();
   await login(viewer, "viewer");
   await expect(viewer.getByTestId("entry-new")).toHaveCount(0);
   await viewer.goto(page.url());
   await expect(viewer.getByTestId("entry-body")).toHaveValue('"見える"');
   await expect(viewer.getByTestId("entry-body")).not.toBeEditable();
-  for (const id of ["entry-publish", "output-format", "output-envelope"])
+  for (const id of ["output-format", "output-envelope"])
     await expect(viewer.getByTestId(id)).toBeDisabled();
-  await expect(viewer.getByTestId("entry-save")).toHaveCount(0);
-  await expect(viewer.getByTestId("entry-delete")).toHaveCount(0);
+  for (const id of ["save", "delete", "publish", "unpublish", "owner"])
+    await expect(viewer.getByTestId(`entry-${id}`)).toHaveCount(0);
   await viewer.getByTestId("entry-history").click();
-  await expect(viewer.getByTestId("history-row")).toHaveCount(1);
+  await expect(viewer.getByTestId("history-row")).toHaveCount(2);
   await expect(viewer.getByTestId("history-restore")).toHaveCount(0);
   await viewer.goto("/entries/new");
   await expect(viewer.getByTestId("message-error")).toContainText("権限");
@@ -202,9 +213,11 @@ test("F-LIST-1 全ロールが一覧を閲覧できる", async ({ page, slug, br
   for (const username of ["admin", "editor", "viewer"]) {
     const reader = await (await browser.newContext({ baseURL: baseURL ?? "" })).newPage();
     await login(reader, username);
-    const row = reader.locator(`[data-testid="entry-row"][data-slug="${slug}"]`);
-    for (const text of ["全員に見える", slug, "非公開", "editor"])
-      await expect(row).toContainText(text);
+    const row = entryRow(reader, slug);
+    for (const text of ["全員に見える", slug, "非公開"]) await expect(row).toContainText(text);
+    await expect(row.getByRole("cell", { name: "editor" })).toHaveCount(2); // 担当者と更新者
+    await expect(row).toHaveAttribute("data-state", "unpublished");
+    await expect(row).toHaveAttribute("data-owner", "editor");
     // 行のどこを押しても内容を開ける。
     await row.click();
     await expect(reader.getByTestId("entry-name")).toHaveValue("全員に見える");
@@ -230,10 +243,17 @@ test("F-LIST-2/3/4/5 検索・公開状態・並び順・0 件", async ({ page, 
   await expect(rows).toHaveCount(1);
 
   await search.fill(slug);
-  await page.getByTestId("entry-status-filter").selectOption("public");
+  const state = page.getByTestId("entry-state-filter");
+  await expect(state.locator("option")).toHaveText([
+    "すべて",
+    "公開中",
+    "非公開",
+    "未公開の変更あり",
+  ]);
+  await state.selectOption("公開中");
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveAttribute("data-slug", `${slug}-b`);
-  await page.getByTestId("entry-status-filter").selectOption("private");
+  await state.selectOption("非公開");
   await expect(rows).toHaveAttribute("data-slug", `${slug}-a`);
   await search.fill(`${slug}-none`);
   await expect(page.getByTestId("entry-list")).toContainText("一致するエントリはありません");
@@ -241,7 +261,7 @@ test("F-LIST-2/3/4/5 検索・公開状態・並び順・0 件", async ({ page, 
   // 絞り込みを解除して一覧へ戻る。
   await page.getByTestId("nav-entries").click();
   await expect(search).toHaveValue("");
-  await expect(page.getByTestId("entry-status-filter")).toHaveValue("");
+  await expect(state).toHaveValue("");
   await page.goBack();
   await expect(search).toHaveValue(`${slug}-none`);
   await expect(rows).toHaveCount(0);
@@ -266,7 +286,7 @@ test("SE-2 HTML や script を含む値が解釈されない", async ({ page, sl
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
 });
 
-test("N-6 キーボードだけで作成・検索・削除できる", async ({ page, slug }) => {
+test("N-6 キーボードだけで作成・公開・削除できる", async ({ page, slug }) => {
   await page.getByTestId("entry-new").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("entry-name")).toBeVisible();
@@ -277,22 +297,27 @@ test("N-6 キーボードだけで作成・検索・削除できる", async ({ p
     await page.keyboard.type(text);
   }
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("entry-publish")).toBeFocused();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("output-format")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("message-success")).toBeFocused();
-  await expect(page.getByTestId("entry-publish")).toBeChecked();
+  const success = page.getByTestId("message-success");
+  await expect(success).toBeFocused();
   await expect(page.getByTestId("output-format")).toHaveValue("minified");
+  await expect(page.getByTestId("output-envelope")).toBeChecked();
+  for (let step = 0; step < 3; step++) await page.keyboard.press("Tab");
+  await expect(page.getByTestId("entry-publish")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(success).toContainText("公開しました");
+  await expect(success).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("entry-history")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("entry-delete")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("message-success")).toContainText("削除しました");
+  await expect(success).toContainText("削除しました");
 });
 
 test("UX-3 エラー一覧のリンクで該当の入力欄へ移動でき、入力もエラーも消えない", async ({
@@ -319,12 +344,12 @@ test.describe("ブラウザのスクリプトが動く前の送信", () => {
     await expect(plain.getByTestId("entry-delete")).toBeDisabled();
     await fillEntry(page, { name: "先" });
     await save(page, "version 2");
-    await fillEntry(plain, { name: "後", published: true, format: "minified" });
+    await fillEntry(plain, { name: "後", envelope: true, format: "minified" });
     for (let attempt = 0; attempt < 2; attempt++) {
       await plain.getByTestId("entry-save").click();
       await expect(plain.getByTestId("message-error")).toContainText("競合");
       await expect(plain.getByTestId("entry-name")).toHaveValue("後");
-      await expect(plain.getByTestId("entry-publish")).toBeChecked();
+      await expect(plain.getByTestId("output-envelope")).toBeChecked();
       await expect(plain.getByTestId("output-format")).toHaveValue("minified");
     }
     await plain.goto(url);

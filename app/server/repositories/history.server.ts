@@ -1,7 +1,7 @@
 import { ENTRY_ATTRIBUTE_NAMES, type EntryContent } from "../../domain/entry.ts";
 import {
   type Change,
-  decodeEntry,
+  decodeContent,
   type HistoryRecord,
   type TargetType,
 } from "../../domain/history.ts";
@@ -60,6 +60,20 @@ export function findCreatedAt(db: Database, targetType: TargetType, targetId: nu
     .prepare("SELECT at FROM history WHERE target_type = ? AND target_id = ? ORDER BY id LIMIT 1")
     .get(targetType, targetId);
   return String(row?.at);
+}
+
+/** その記録で変わった属性の、変更前の値。 */
+export function findValueBefore(
+  db: Database,
+  historyId: number,
+  attribute: string,
+): string | undefined {
+  const row = db
+    .prepare(
+      "SELECT before_value AS value FROM history_changes WHERE history_id = ? AND attribute = ?",
+    )
+    .get(historyId, attribute);
+  return (row?.value ?? undefined) as string | undefined;
 }
 
 export interface ChangePreview extends Change {
@@ -138,5 +152,5 @@ export function entryContentAt(db: Database, entryId: number, historyId: number)
     const row = statement.get(entryId, historyId, attribute);
     if (row) values.set(attribute, String(row.value));
   }
-  return decodeEntry(values);
+  return decodeContent(values);
 }

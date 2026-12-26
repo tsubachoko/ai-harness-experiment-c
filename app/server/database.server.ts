@@ -1,78 +1,9 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "./schema.server.ts";
 
 export type Database = DatabaseSync;
-
-const SCHEMA_VERSION = 1;
-
-const SCHEMA = `
-CREATE TABLE users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
-  active INTEGER NOT NULL CHECK (active IN (0, 1)),
-  version INTEGER NOT NULL,
-  created_at TEXT NOT NULL
-) STRICT;
-
-CREATE TABLE sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users (id),
-  expires_at TEXT NOT NULL
-) STRICT;
-CREATE INDEX sessions_user ON sessions (user_id);
-
-CREATE TABLE entries (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  slug TEXT NOT NULL UNIQUE,
-  description TEXT NOT NULL,
-  published INTEGER NOT NULL CHECK (published IN (0, 1)),
-  output_format TEXT NOT NULL,
-  output_envelope INTEGER NOT NULL CHECK (output_envelope IN (0, 1)),
-  version INTEGER NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  updated_by TEXT NOT NULL,
-  body TEXT NOT NULL
-) STRICT;
-CREATE INDEX entries_updated ON entries (updated_at DESC);
-
-CREATE TABLE history (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  at TEXT NOT NULL,
-  actor TEXT NOT NULL,
-  target_type TEXT NOT NULL CHECK (target_type IN ('entry', 'user')),
-  target_id INTEGER NOT NULL,
-  target_key TEXT NOT NULL,
-  previous_key TEXT,
-  action TEXT NOT NULL,
-  version INTEGER
-) STRICT;
-CREATE INDEX history_target ON history (target_type, target_id, id);
-CREATE INDEX history_target_key ON history (target_key, id);
-CREATE INDEX history_previous_key ON history (previous_key, id) WHERE previous_key IS NOT NULL;
-CREATE INDEX history_actor ON history (actor, id);
-
-CREATE TABLE history_changes (
-  history_id INTEGER NOT NULL REFERENCES history (id),
-  attribute TEXT NOT NULL,
-  before_value TEXT,
-  after_value TEXT,
-  UNIQUE (history_id, attribute)
-) STRICT;
-
-CREATE TRIGGER history_no_update BEFORE UPDATE ON history
-  BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
-CREATE TRIGGER history_no_delete BEFORE DELETE ON history
-  BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
-CREATE TRIGGER history_changes_no_update BEFORE UPDATE ON history_changes
-  BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
-CREATE TRIGGER history_changes_no_delete BEFORE DELETE ON history_changes
-  BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
-`;
 
 /** すべて成功するか、すべて取り消されるかのどちらか。work は同期処理に限る。 */
 export function transaction<T>(db: Database, work: () => T): T {
@@ -105,7 +36,18 @@ function schemaVersion(db: Database): number {
   return Number(db.prepare("PRAGMA user_version").get()?.user_version);
 }
 
-/** データベースを開き、空であればスキーマの作成と initialize を 1 トランザクションで行う。 */
+function migrate(db: Database, from: number): void {
+  for (let version = from; version < SCHEMA_VERSION; version++) {
+    const sql = MIGRATIONS[version];
+    if (sql === undefined) throw new Error(`版 ${version} のデータの移行方法がありません`);
+    db.exec(sql);
+  }
+}
+
+/**
+ * データベースを開く。空ならスキーマの作成と initialize を、旧い版なら移行を行う。
+ * どちらも 1 トランザクションなので、途中で強制終了しても次の起動でやり直せる。
+ */
 export function openDatabase(directory: string, initialize: (db: Database) => void): Database {
   mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(path.join(directory, "cms.sqlite"));
@@ -116,8 +58,8 @@ export function openDatabase(directory: string, initialize: (db: Database) => vo
     if (current === 0) {
       db.exec(SCHEMA);
       initialize(db);
-      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-    }
+    } else migrate(db, current);
+    if (current !== SCHEMA_VERSION) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
   return db;
 }

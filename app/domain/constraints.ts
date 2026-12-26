@@ -7,6 +7,9 @@ export const ENTRY_LIMITS = {
   bodyMaxBytes: 1024 * 1024,
 } as const;
 
+/** 担当者の記録がない、仕様変更 1 より前のエントリの担当者（N-7）。 */
+export const LEGACY_OWNER = "admin";
+
 export const USER_LIMITS = {
   usernamePattern: /^[a-z0-9_]{3,32}$/,
   passwordMin: 8,

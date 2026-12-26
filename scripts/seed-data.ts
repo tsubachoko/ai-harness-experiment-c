@@ -4,7 +4,7 @@
  */
 import { dataDirectory } from "../app/server/config.server.ts";
 import { openDatabase } from "../app/server/database.server.ts";
-import { createEntry, updateEntry } from "../app/server/services/entries.server.ts";
+import { createEntry, publishEntry, updateEntry } from "../app/server/services/entries.server.ts";
 import { seedFixedUsers } from "../app/server/services/users.server.ts";
 
 const ENTRIES = 500;
@@ -23,12 +23,13 @@ const input = (index: number, revision: number) => ({
   slug: `entry-${index}`,
   description: `性能確認用 ${revision}`,
   body: JSON.stringify({ index, revision, items: Array.from({ length: 50 }, (_, n) => `値 ${n}`) }),
-  published: index % 2 === 0 ? "on" : "",
   outputFormat: "pretty",
 });
 const entries = Array.from({ length: ENTRIES }, (_, index) =>
   createEntry(db, EDITOR_ID, input(index, 0)),
 );
+for (const entry of entries.filter((_, index) => index % 2 === 0))
+  publishEntry(db, EDITOR_ID, entry.id, { version: "1" });
 for (let revision = 1; count("history") < HISTORY; revision++)
   for (const [index, entry] of entries.entries())
     updateEntry(db, EDITOR_ID, entry.id, { ...input(index, revision), version: String(revision) });

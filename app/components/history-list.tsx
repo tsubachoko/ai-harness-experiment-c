@@ -1,28 +1,31 @@
 import { Link } from "react-router";
 import type { HistoryRecord } from "../domain/history.ts";
 import { attributeLabel, type Change, HISTORY_ACTIONS, TARGET_TYPES } from "../domain/history.ts";
+import { canChangeEntry } from "../domain/roles.ts";
+import type { Viewer } from "./app-shell.tsx";
 import { ConfirmForm } from "./confirm-form.tsx";
 import { Timestamp } from "./timestamp.tsx";
 
 export interface HistoryView extends HistoryRecord {
   changes: (Change & { truncated: boolean })[];
   latest: number;
+  owner: string | null;
 }
 
-export function HistoryList({ items, canRestore }: { items: HistoryView[]; canRestore: boolean }) {
+export function HistoryList({ items, viewer }: { items: HistoryView[]; viewer: Viewer }) {
   return (
     <div data-testid="history-list">
       {items.length === 0 && <p className="empty">該当する変更履歴はありません。</p>}
       <ul className="history">
         {items.map((item) => (
-          <HistoryRow key={item.id} item={item} canRestore={canRestore} />
+          <HistoryRow key={item.id} item={item} viewer={viewer} />
         ))}
       </ul>
     </div>
   );
 }
 
-function HistoryRow({ item, canRestore }: { item: HistoryView; canRestore: boolean }) {
+function HistoryRow({ item, viewer }: { item: HistoryView; viewer: Viewer }) {
   return (
     <li className="panel" data-testid="history-row">
       <HistoryHeading item={item} />
@@ -32,7 +35,7 @@ function HistoryRow({ item, canRestore }: { item: HistoryView; canRestore: boole
           <ChangeTable item={item} />
           <Link to={`/history/${item.id}`}>全文を表示</Link>
         </details>
-        <RestoreButton item={item} canRestore={canRestore} />
+        <RestoreButton item={item} viewer={viewer} />
       </div>
     </li>
   );
@@ -61,11 +64,12 @@ export function HistoryHeading({ item }: { item: HistoryView }) {
   );
 }
 
-export function RestoreButton({ item, canRestore }: { item: HistoryView; canRestore: boolean }) {
-  if (!canRestore || item.targetType !== "entry") return null;
+/** エントリを変更できる人にだけ示す（F-OWN-2, F-OWN-7）。 */
+export function RestoreButton({ item, viewer }: { item: HistoryView; viewer: Viewer }) {
+  if (item.owner === null || !canChangeEntry(viewer, item.owner)) return null;
   return (
     <ConfirmForm
-      message={`「${item.targetKey}」を version ${item.version}（${HISTORY_ACTIONS[item.action]}）の時点の内容に戻します。名前・説明・本文・出力設定が新しい version として保存されます。よろしいですか？`}
+      message={`「${item.targetKey}」を version ${item.version}（${HISTORY_ACTIONS[item.action]}）の時点の内容に戻します。名前・説明・本文・出力設定が新しい version として保存されます。公開中の内容は変わりません。よろしいですか？`}
       fields={{ historyId: item.id, latest: item.latest }}
       testId="history-restore"
     >

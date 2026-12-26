@@ -1,10 +1,17 @@
 import { replayEntry } from "../../domain/history.ts";
 import type { Database } from "../database.server.ts";
-import { findEntry } from "../repositories/entries.server.ts";
+import { findEntry, findPublishedEntry } from "../repositories/entries.server.ts";
 import { listChanges, searchHistory } from "../repositories/history.server.ts";
 
 const ALL = { limit: -1, offset: 0 };
 const NO_FILTER = { targetType: undefined, targetId: undefined, targetKey: "", actor: "" };
+
+function differingKeys(actual: object, expected: object = {}): string[] {
+  const values: Record<string, unknown> = { ...expected };
+  return Object.entries(actual)
+    .filter(([key, value]) => values[key] !== value)
+    .map(([key]) => key);
+}
 
 function checkEntry(db: Database, id: number): string[] {
   const { items } = searchHistory(db, { ...NO_FILTER, targetType: "entry", targetId: id }, ALL);
@@ -16,11 +23,15 @@ function checkEntry(db: Database, id: number): string[] {
     const current = findEntry(db, id);
     if (!replayed || !current)
       return !replayed === !current ? [] : [`エントリ ${id}: 削除状態が履歴と一致しません`];
-    const { content, ...meta } = replayed;
-    const expected: Record<string, unknown> = { ...content, ...meta, id };
-    return Object.entries(current)
-      .filter(([key, value]) => expected[key] !== value)
-      .map(([key]) => `エントリ ${id}: ${key} が履歴の適用結果と一致しません`);
+    const { state, publication, ...meta } = replayed;
+    const differences = [
+      ...differingKeys(current, { ...state, ...meta, id }),
+      ...differingKeys(publication ?? {}, findPublishedEntry(db, current.slug)).map(
+        (key) => `配信する ${key}`,
+      ),
+    ];
+    if (!publication && findPublishedEntry(db, current.slug)) differences.push("公開の有無");
+    return differences.map((key) => `エントリ ${id}: ${key} が履歴の適用結果と一致しません`);
   } catch (error) {
     return [`エントリ ${id}: ${error instanceof Error ? error.message : error}`];
   }

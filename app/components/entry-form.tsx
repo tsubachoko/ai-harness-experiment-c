@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Form, useNavigation } from "react-router";
 import { ENTRY_LIMITS } from "../domain/constraints.ts";
-import { ENTRY_ATTRIBUTES, type EntryContent } from "../domain/entry.ts";
+import { ENTRY_ATTRIBUTES, ENTRY_STATUS_LABELS, type EntryContent } from "../domain/entry.ts";
 import type { Failure } from "../domain/errors.ts";
 import type { RawFields } from "../domain/fields.ts";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "./fields.tsx";
@@ -9,6 +9,7 @@ import { FailureMessage } from "./messages.tsx";
 
 export const ENTRY_LABELS: Record<string, string> = {
   ...Object.fromEntries(Object.entries(ENTRY_ATTRIBUTES).map(([key, { label }]) => [key, label])),
+  owner: ENTRY_STATUS_LABELS.owner,
   version: "version",
 };
 
@@ -24,6 +25,8 @@ interface EntryFormProps {
   failure?: Failure | undefined;
   readOnly?: boolean;
   conflictHelp?: ReactNode;
+  /** 担当者を変更できる利用者にだけ渡す（F-OWN-3）。 */
+  ownerField?: ReactNode;
 }
 
 function initialValues({ entry, submitted }: EntryFormProps) {
@@ -33,7 +36,6 @@ function initialValues({ entry, submitted }: EntryFormProps) {
     slug: submitted.slug,
     description: submitted.description,
     body: submitted.body,
-    published: Boolean(submitted.published),
     outputFormat: submitted.outputFormat,
     outputEnvelope: Boolean(submitted.outputEnvelope),
     version: submitted.version ?? "",
@@ -41,7 +43,7 @@ function initialValues({ entry, submitted }: EntryFormProps) {
 }
 
 export function EntryForm(props: EntryFormProps) {
-  const { failure, readOnly = false, conflictHelp } = props;
+  const { failure, readOnly = false, conflictHelp, ownerField } = props;
   const values = initialValues(props);
   const submitting = useNavigation().state !== "idle";
   return (
@@ -53,6 +55,7 @@ export function EntryForm(props: EntryFormProps) {
         <input type="hidden" name="version" value={values.version} />
         <ContentFields values={values} errors={failure?.fieldErrors} readOnly={readOnly} />
         <OutputFields values={values} errors={failure?.fieldErrors} readOnly={readOnly} />
+        {ownerField}
         {!readOnly && (
           <button type="submit" className="primary" data-testid="entry-save" disabled={submitting}>
             {submitting ? "保存中…" : "保存"}
@@ -120,16 +123,8 @@ function ContentFields({ values, errors, readOnly }: FieldGroupProps) {
 function OutputFields({ values, errors, readOnly }: FieldGroupProps) {
   return (
     <fieldset>
-      <legend>公開と出力</legend>
-      <CheckboxField
-        name="published"
-        label="公開する"
-        testId="entry-publish"
-        hint="保存すると、すぐに公開エンドポイントへ反映されます"
-        error={errors?.published}
-        defaultChecked={values.published}
-        disabled={readOnly}
-      />
+      <legend>出力設定</legend>
+      <p className="hint">公開中のエントリでは、保存するとすぐに配信へ反映されます</p>
       <SelectField
         name="outputFormat"
         label={ENTRY_ATTRIBUTES.outputFormat.label}
@@ -149,5 +144,44 @@ function OutputFields({ values, errors, readOnly }: FieldGroupProps) {
         disabled={readOnly}
       />
     </fieldset>
+  );
+}
+
+/**
+ * 担当者の選択。担当者の変更では version が変わらないため、読み込んだ時点の担当者も送って
+ * 競合を検出する。担当者が変わったら新しい値から始めるよう、key に担当者を渡すこと。
+ */
+export function OwnerField({
+  owner,
+  candidates,
+  submitted,
+  error,
+}: {
+  owner: string;
+  candidates: readonly string[];
+  submitted: RawFields | undefined;
+  error: string | undefined;
+}) {
+  const loaded = submitted?.loadedOwner ?? owner;
+  const unavailable = [...new Set([loaded, submitted?.owner ?? loaded])].filter(
+    (username) => !candidates.includes(username),
+  );
+  const options = [
+    ...candidates.map((username) => ({ value: username, label: username })),
+    ...unavailable.map((username) => ({ value: username, label: `${username}（変更権限なし）` })),
+  ];
+  return (
+    <>
+      <input type="hidden" name="loadedOwner" value={loaded} />
+      <SelectField
+        name="owner"
+        label={ENTRY_STATUS_LABELS.owner}
+        testId="entry-owner"
+        hint="担当者と admin だけがこのエントリを変更できます。担当者だけを変えて保存しても version は増えません"
+        options={options}
+        error={error}
+        defaultValue={submitted?.owner ?? owner}
+      />
+    </>
   );
 }

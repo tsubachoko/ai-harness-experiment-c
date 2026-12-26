@@ -1,4 +1,4 @@
-import { expect, login, test } from "./fixtures.ts";
+import { expect, loginThroughForm, test } from "./fixtures.ts";
 
 test("F-AUTH-1 未ログインなら保護画面からログイン画面へ誘導し、ログイン後に元の画面へ戻る", async ({
   page,
@@ -34,7 +34,7 @@ test("F-AUTH-2 3 つの固定ユーザーでログインでき、ナビゲーシ
     ["viewer", false],
   ] as const) {
     const page = await (await browser.newContext()).newPage();
-    await login(page, username);
+    await loginThroughForm(page, username);
     await expect(page.getByTestId("nav-entries")).toBeVisible();
     await expect(page.getByTestId("nav-history")).toBeVisible();
     await expect(page.getByTestId("nav-users")).toBeVisible({ visible: seesUsers });
@@ -43,7 +43,7 @@ test("F-AUTH-2 3 つの固定ユーザーでログインでき、ナビゲーシ
 });
 
 test("F-AUTH-4 ログアウト後は、控えておいた Cookie でも未ログイン扱いになる", async ({ page }) => {
-  await login(page, "viewer");
+  await loginThroughForm(page, "viewer");
   const cookies = await page.context().cookies();
   await page.getByTestId("logout").click();
   await expect(page.getByTestId("message-success")).toContainText("ログアウト");

@@ -3,6 +3,7 @@ import { ENTRY_DEFAULTS, parseEntryContent, renderPublicBody } from "../../app/d
 import { DomainError } from "../../app/domain/errors.ts";
 import type { RawFields } from "../../app/domain/fields.ts";
 import { findJsonError, formatJson, type OutputFormat } from "../../app/domain/json-format.ts";
+import { canChangeEntry, canOwnEntries, type Role } from "../../app/domain/roles.ts";
 import { parseNewUser, parseUserChange } from "../../app/domain/user.ts";
 
 const format = (source: string, output: OutputFormat) => [...formatJson(source, output)].join("");
@@ -133,13 +134,27 @@ describe("F-ENTRY-1 エントリの検証", () => {
     ["body は文字数でなくバイト数", "body", { body: `"${"あ".repeat(400_000)}"` }],
     ["outputFormat 不正", "outputFormat", { outputFormat: "yaml" }],
     ["outputFormat 欠落", "outputFormat", { outputFormat: undefined }],
-    ["published 不正", "published", { published: "maybe" }],
+    ["outputEnvelope 不正", "outputEnvelope", { outputEnvelope: "maybe" }],
   ])("拒否する: %s", (_, field, patch) => expect(errorsFor(patch)).toEqual([field]));
 
   it("誤りをまとめて返し、slug の重複も含める", () => {
     const errors = fieldErrors(() => parseEntryContent({ ...valid, name: "" }, () => true));
     expect(Object.keys(errors)).toEqual(["name", "slug"]);
     expect(errors.slug).toContain("重複");
+  });
+});
+
+describe("担当者による権限", () => {
+  it.each<[Role, boolean, boolean]>([
+    ["admin", true, true],
+    ["editor", true, false],
+    ["viewer", false, false],
+  ])("F-OWN-2/3/5 %s: 自分の担当 %s、他人の担当 %s", (role, own, others) => {
+    const user = { username: "me", role };
+    expect(canChangeEntry(user, "me")).toBe(own);
+    expect(canChangeEntry(user, "other")).toBe(others);
+    expect(canOwnEntries({ role, active: true })).toBe(own);
+    expect(canOwnEntries({ role, active: false })).toBe(false);
   });
 });
 
