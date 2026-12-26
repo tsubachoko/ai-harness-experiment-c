@@ -63,12 +63,23 @@ export const test = base.extend<Fixtures, { server: AppServer }>({
   },
 });
 
-export async function login(page: Page, username: string, password?: string): Promise<void> {
+/** 画面からのログイン。ログイン自体の検証（auth.spec.ts）に使う。 */
+export async function loginThroughForm(
+  page: Page,
+  username: string,
+  password?: string,
+): Promise<void> {
   await page.goto("/login");
   await page.getByTestId("login-username").fill(username);
   await page.getByTestId("login-password").fill(password ?? PASSWORDS[username as Username]);
   await page.getByTestId("login-submit").click();
   await expect(page.getByTestId("logout")).toBeVisible();
+}
+
+/** ログイン済みの状態で一覧を開く。速さのため、ログイン画面は通さない。 */
+export async function login(page: Page, username: string, password?: string): Promise<void> {
+  await loginDirectly(page.request, username, password);
+  await page.goto("/entries");
 }
 
 export interface EntryInput {
@@ -106,8 +117,7 @@ export async function createEntry(
   page: Page,
   { published, ...input }: EntryInput & { published?: boolean },
 ): Promise<void> {
-  await page.goto("/entries");
-  await page.getByTestId("entry-new").click();
+  await page.goto("/entries/new");
   await fillEntry(page, { name: input.slug, body: '{"a":1}', ...input });
   await save(page, "作成しました");
   if (published) await publish(page);
